@@ -1,0 +1,130 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id       Int     @id @default(autoincrement())
+  username String  @unique
+  password String
+  role     String // "ADMIN" (مدير), "assistant" (مدرس)
+  deleted  Boolean @default(false)
+}
+
+model Subject {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique // اسم المادة (مثلاً: "فيزياء", "كيمياء")
+  teachers  Teacher[]
+  createdAt DateTime  @default(now())
+}
+
+model Student {
+  id                Int                @id @default(autoincrement())
+  name              String
+  barcode           String             @unique
+  phoneNumber       String             @unique
+  parentPhoneNumber String
+  wallet            Wallet?
+  groups            StudentsOnGroups[]
+  attendance        Attendance[]
+  teachers          Teacher[]
+  createdAt         DateTime           @default(now())
+}
+
+model Wallet {
+  id           Int           @id @default(autoincrement())
+  balance      Int           @default(0)
+  studentId    Int           @unique
+  student      Student       @relation(fields: [studentId], references: [id])
+  transactions Transaction[]
+}
+
+model Transaction {
+  id                    Int      @id @default(autoincrement())
+  amountPayed           Int      @default(0)
+  priceTeacher          Int      @default(0)
+  priceCenter           Int      @default(0)
+  amountAddToWallet     Int      @default(0)
+  amountTakenFromWallet Int      @default(0)
+  type                  String // "PAYMENT" (دفع), "Cash_OUT" (سحب نقدي)
+  createdAt             DateTime @default(now())
+  walletId              Int
+  wallet                Wallet   @relation(fields: [walletId], references: [id])
+  lessonId              Int? // اختياري، عشان لو شحن محفظة بيبقى بـ null
+  lesson                Lesson?  @relation(fields: [lessonId], references: [id])
+}
+
+model Teacher {
+  id          Int       @id @default(autoincrement())
+  name        String
+  subjectId   Int
+  subject     Subject   @relation(fields: [subjectId], references: [id])
+  groups      Group[]
+  students    Student[]
+  phoneNumber String    @unique
+  createdAt   DateTime  @default(now())
+}
+
+model Group {
+  id             Int                @id @default(autoincrement())
+  name           String
+  dayOfWeek     String             // "SATURDAY,MONDAY,WEDNESDAY"
+  time           String             // "16:00-18:00"
+  teacherId      Int
+  teacher        Teacher            @relation(fields: [teacherId], references: [id])
+  students       StudentsOnGroups[]
+  lessons        Lesson[]
+  academicYearId Int
+  academicYear   AcademicYear       @relation(fields: [academicYearId], references: [id])
+  createdAt      DateTime           @default(now())
+}
+
+model AcademicYear {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  groups    Group[]
+  createdAt DateTime @default(now())
+}
+
+model Lesson {
+  id           Int           @id @default(autoincrement())
+  openTime     DateTime      @default(now())
+  closeTime    DateTime?
+  priceTeacher Int
+  priceCenter  Int
+  groupId      Int
+  group        Group         @relation(fields: [groupId], references: [id])
+  transactions Transaction[]
+  attendance   Attendance[] // الحصة الواحدة فيها كشف حضور لطلاب كتير
+}
+
+model Attendance {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  lessonId  Int
+  status    Boolean  @default(false) // "PRESENT" (حاضر), "ABSENT" (غائب), "LATE" (متأخر)
+  createdAt DateTime @default(now())
+  student   Student  @relation(fields: [studentId], references: [id])
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+
+  @@unique([studentId, lessonId]) // عشان الطالب ميتسجلش مرتين في نفس الحصة
+}
+
+model StudentsOnGroups {
+  studentId  Int
+  groupId    Int
+  assignedAt DateTime @default(now()) // ممكن تسجل امتى الطالب دخل المجموعة دي
+  student    Student  @relation(fields: [studentId], references: [id])
+  group      Group    @relation(fields: [groupId], references: [id])
+
+  @@id([studentId, groupId]) // "مفتاح مركب" عشان الطالب ميتسجلش في نفس المجموعة مرتين
+}
